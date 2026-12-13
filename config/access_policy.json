@@ -1,0 +1,10 @@
+{
+  "default_groups": ["group:all"],
+  "source_type_groups": {
+    "github": ["group:engineering"],
+    "linear": ["group:engineering"],
+    "jira": ["group:engineering", "group:support"],
+    "hubspot": ["group:sales"],
+    "fireflies": ["group:all"]
+  }
+}

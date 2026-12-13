@@ -1,0 +1,16 @@
+.env
+.venv/
+data/qdrant/
+data/raw/
+data/corpus/
+data/tmp/
+data/questions.jsonl
+data/answers*.jsonl
+results/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.cloud-attachments/
+.freebuff/
+
