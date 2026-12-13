@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ruff + pytest (offline)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      # Offline configuration: no API keys, no model calls, no Qdrant server.
+      # The tests use an embedded Qdrant in a temporary directory.
+      OPENAI_API_KEY: ""
+      COHERE_API_KEY: ""
+      EMBEDDING_PROVIDER: hashing
+      RERANK_PROVIDER: lexical
+      QDRANT_URL: ""
+      QDRANT_API_KEY: ""
+      ALLOW_ANONYMOUS: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+          enable-cache: true
+
+      - name: Install dependencies
+        run: uv sync --frozen
+
+      - name: Ruff
+        run: uv run ruff check src tests scripts --output-format concise
+
+      - name: Pytest
+        run: uv run pytest
