@@ -218,7 +218,7 @@ def test_flow_html_lists_every_step() -> None:
 
 def test_landing_hero_and_features_are_branded() -> None:
     hero = ui.render_landing_hero_html()
-    assert "Vellum" in hero
+    assert "Trellis" in hero
     assert "Answers you can trace." in hero
     features = ui.render_landing_features_html()
     assert "Bring your own API" in features
@@ -228,7 +228,7 @@ def test_landing_hero_and_features_are_branded() -> None:
 
 def test_static_landing_page_has_flow_button_and_workspace_cta() -> None:
     page = (ROOT / "landing" / "index.html").read_text(encoding="utf-8")
-    assert "Vellum" in page
+    assert "Trellis" in page
     assert "Answers you can trace." in page
     assert "data-flow-toggle" in page
     assert ">How it works<" in page

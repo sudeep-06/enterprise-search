@@ -73,7 +73,7 @@ class OpenRouterClient:
         *,
         provider: str = "openrouter",
         site_url: str = "",
-        app_name: str = "Vellum",
+        app_name: str = "Trellis",
         timeout: float = 90.0,
         max_retries: int = 4,
         transport: httpx.BaseTransport | None = None,
@@ -96,7 +96,7 @@ class OpenRouterClient:
                 "Authorization": f"Bearer {self.api_key}",
                 "Content-Type": "application/json",
                 "Accept": "application/json",
-                "X-Title": app_name or "Vellum",
+                "X-Title": app_name or "Trellis",
             }
             if site_url and self.provider == "openrouter":
                 headers["HTTP-Referer"] = site_url
@@ -292,7 +292,7 @@ def client_from_settings(settings: Any) -> OpenRouterClient:
         base_url=base_url,
         provider=provider if provider != "offline" else "openrouter",
         site_url=getattr(settings, "openrouter_site_url", ""),
-        app_name=getattr(settings, "openrouter_app_name", "Vellum"),
+        app_name=getattr(settings, "openrouter_app_name", "Trellis"),
         timeout=float(getattr(settings, "openrouter_timeout_s", 90.0)),
         max_retries=int(getattr(settings, "openrouter_max_retries", 4)),
     )

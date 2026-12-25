@@ -55,7 +55,7 @@ class Settings(BaseSettings):
     openrouter_base_url: str = "https://openrouter.ai/api/v1"
     # Optional app attribution headers sent to OpenRouter: HTTP-Referer and X-Title.
     openrouter_site_url: str = ""
-    openrouter_app_name: str = "Vellum"
+    openrouter_app_name: str = "Trellis"
     openrouter_timeout_s: float = 90.0
     openrouter_max_retries: int = 4
 

@@ -316,7 +316,7 @@ def render_flow_html() -> str:
         "</div>"
         f'<div class="flow-steps">{steps}</div>'
         '<p class="flow-foot">Every answer is checked against its sources before you see it. '
-        "If the indexed documents do not support the question, Vellum refuses instead of "
+        "If the indexed documents do not support the question, Trellis refuses instead of "
         "guessing.</p>"
         "</section>"
     )
@@ -325,8 +325,8 @@ def render_flow_html() -> str:
 def render_landing_nav_html() -> str:
     return (
         '<header class="land-nav">'
-        '<div class="land-brand"><span class="land-brand-mark">V</span>'
-        '<span class="land-brand-name">Vellum</span></div>'
+        '<div class="land-brand"><span class="land-brand-mark">T</span>'
+        '<span class="land-brand-name">Trellis</span></div>'
         '<span class="land-nav-chip">Multi-provider · Cited search</span>'
         "</header>"
     )
@@ -374,9 +374,9 @@ def render_landing_hero_html(settings: Settings | None = None) -> str:
         )
     return (
         '<section class="es-hero landing-hero">'
-        '<div class="es-eyebrow">Vellum</div>'
+        '<div class="es-eyebrow">Trellis</div>'
         '<h1 class="es-title">Answers you can trace.</h1>'
-        '<p class="es-sub">Search across GitHub, Confluence, Slack, Jira and more. Vellum '
+        '<p class="es-sub">Search across GitHub, Confluence, Slack, Jira and more. Trellis '
         "finds the right passages, writes an answer, and links every claim to the document "
         "behind it.</p>"
         f"{banner}</section>"
@@ -812,8 +812,10 @@ button, input, textarea, select { font-family: inherit; }
   white-space: nowrap;
 }
 .landing-hero { padding-bottom: 1.6rem; }
-.landing-hero .es-title { font-size: clamp(2.9rem, 6.8vw, 4.5rem); max-width: 13ch; margin-bottom: 1.1rem; }
-.landing-hero .es-sub { font-size: 1.2rem; max-width: 37rem; }
+.landing-hero .es-title { font-size: clamp(2.6rem, 6vw, 4.2rem); max-width: none; margin-bottom: 1.1rem; text-wrap: balance; }
+.es-title a, .es-title [data-testid="stHeaderActionElements"],
+[data-testid="stMarkdownContainer"] h1 a { display: none !important; }
+.landing-hero .es-sub { font-size: 1.2rem; max-width: 42rem; }
 .land-features {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem;
   margin-top: 2.6rem;
@@ -915,7 +917,7 @@ def _hero(settings: Settings) -> None:
         )
     st.markdown(
         '<section class="es-hero">'
-        '<div class="es-eyebrow">Vellum</div>'
+        '<div class="es-eyebrow">Trellis</div>'
         '<h1 class="es-title">Answers you can trace.</h1>'
         '<p class="es-sub">Ask across GitHub, Confluence, Slack and more. '
         "Every claim links to the document behind it.</p>"
@@ -927,8 +929,8 @@ def _hero(settings: Settings) -> None:
 def _sidebar_brand() -> None:
     st.markdown(
         '<div class="side-brand">'
-        '<div class="side-brand-mark">V</div>'
-        '<div><div class="side-brand-name">Vellum</div>'
+        '<div class="side-brand-mark">T</div>'
+        '<div><div class="side-brand-name">Trellis</div>'
         '<div class="side-brand-sub">Enterprise search workspace</div></div></div>',
         unsafe_allow_html=True,
     )
@@ -1371,7 +1373,7 @@ def _landing() -> None:
         st.html(render_flow_html())
     st.html(render_landing_features_html())
     st.markdown(
-        '<p class="landing-foot">Vellum · Enterprise search with citations — '
+        '<p class="landing-foot">Trellis · Enterprise search with citations — '
         "OpenRouter, OpenAI, Google Gemini, Anthropic Claude, or any OpenAI-compatible API.</p>",
         unsafe_allow_html=True,
     )
@@ -1379,7 +1381,7 @@ def _landing() -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="Vellum — Enterprise Search",
+        page_title="Trellis — Enterprise Search",
         page_icon="🔍",
         layout="wide",
         initial_sidebar_state="auto",
