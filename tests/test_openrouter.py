@@ -244,14 +244,36 @@ def test_client_from_settings_uses_openrouter_configuration() -> None:
 
 # --- provider resolution ----------------------------------------------------
 def test_auto_providers_use_openrouter_when_key_is_present() -> None:
-    with_key = Settings(_env_file=None, openrouter_api_key="k")
+    with_key = Settings(
+        _env_file=None,
+        llm_provider="auto",
+        openrouter_api_key="k",
+        openai_api_key="",
+        google_api_key="",
+        anthropic_api_key="",
+        custom_api_key="",
+        embedding_provider="auto",
+        rerank_provider="auto",
+        generation_provider="auto",
+    )
     assert with_key.resolve_provider("embedding") == "openrouter"
     assert with_key.resolve_provider("rerank") == "openrouter"
     assert with_key.resolve_provider("generation") == "openrouter"
 
 
 def test_auto_providers_fall_back_to_offline_without_key() -> None:
-    no_key = Settings(_env_file=None, openrouter_api_key="")
+    no_key = Settings(
+        _env_file=None,
+        llm_provider="auto",
+        openrouter_api_key="",
+        openai_api_key="",
+        google_api_key="",
+        anthropic_api_key="",
+        custom_api_key="",
+        embedding_provider="auto",
+        rerank_provider="auto",
+        generation_provider="auto",
+    )
     assert no_key.resolve_provider("embedding") == "hashing"
     assert no_key.resolve_provider("rerank") == "lexical"
     assert no_key.resolve_provider("generation") == "extractive"
@@ -282,7 +304,15 @@ def test_unknown_provider_is_rejected() -> None:
 def test_openrouter_components_are_built_with_key() -> None:
     settings = Settings(
         _env_file=None,
+        llm_provider="auto",
         openrouter_api_key="k",
+        openai_api_key="",
+        google_api_key="",
+        anthropic_api_key="",
+        custom_api_key="",
+        embedding_provider="auto",
+        rerank_provider="auto",
+        generation_provider="auto",
         embedding_dim=8,
         openrouter_max_retries=1,
     )

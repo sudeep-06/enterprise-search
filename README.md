@@ -11,10 +11,10 @@
 
 </div>
 
-> **About the name:** Trellis is the product name shown in the UI and documentation.
-> The Python package (`entsearch`), CLI command (`entsearch`), repository name
-> (`enterprise-search`) and deployment service names keep their original identifiers so
-> existing imports, scripts and bookmarks continue to work.
+> **About the name:** Trellis is the product and repository name.
+> The Python package (`entsearch`), CLI command (`entsearch`), and default Qdrant collection
+> (`enterprise_search`) keep their original identifiers so existing imports, scripts and
+> collections continue to work.
 
 ## Current phase
 
@@ -153,8 +153,8 @@ the sidebar collapses into a single expand control and the layout stacks into on
 ## Quick start
 
 ```bash
-git clone https://github.com/sudeep-06/enterprise-search.git
-cd enterprise-search
+git clone https://github.com/sudeep-06/Trellis.git
+cd Trellis
 uv sync
 cp .env.example .env          # add OPENROUTER_API_KEY, review access settings
 

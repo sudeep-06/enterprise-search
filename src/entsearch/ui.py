@@ -812,7 +812,7 @@ button, input, textarea, select { font-family: inherit; }
   white-space: nowrap;
 }
 .landing-hero { padding-bottom: 1.6rem; }
-.landing-hero .es-title { font-size: clamp(2.6rem, 6vw, 4.2rem); max-width: none; margin-bottom: 1.1rem; text-wrap: balance; }
+.landing-hero .es-title { font-size: clamp(1.65rem, 5.4vw, 4.2rem); max-width: none; margin-bottom: 1.1rem; white-space: nowrap; }
 .es-title a, .es-title [data-testid="stHeaderActionElements"],
 [data-testid="stMarkdownContainer"] h1 a { display: none !important; }
 .landing-hero .es-sub { font-size: 1.2rem; max-width: 42rem; }
@@ -889,7 +889,7 @@ button, input, textarea, select { font-family: inherit; }
   .es-sub { font-size: 1.02rem; }
   .answer-card { padding: 1.3rem 1.2rem 1.1rem 1.2rem; }
   .lib-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .landing-hero .es-title { font-size: 2.7rem; }
+  .landing-hero .es-title { font-size: clamp(1.55rem, 6.8vw, 2.7rem); }
   .landing-hero .es-sub { font-size: 1.05rem; }
   .land-nav { margin-bottom: 2.2rem; }
   .land-nav-chip { display: none; }
