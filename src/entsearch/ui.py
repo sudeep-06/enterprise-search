@@ -51,11 +51,11 @@ FLOW_STEPS = [
     ),
     (
         "Rerank",
-        "OpenRouter reranks the top candidates so only the most relevant passages become context blocks.",
+        "Your provider (or the built-in lexical fallback) reranks the top candidates so only the most relevant passages become context blocks.",
     ),
     (
         "Answer",
-        "OpenRouter chat writes a response that must cite the context blocks as [1], [2], and so on.",
+        "OpenRouter, OpenAI, Google Gemini, Anthropic Claude, or a custom OpenAI-compatible model writes a response that cites blocks as [1], [2], and so on.",
     ),
     (
         "Verify",
@@ -316,7 +316,7 @@ def render_flow_html() -> str:
         "</div>"
         f'<div class="flow-steps">{steps}</div>'
         '<p class="flow-foot">Every answer is checked against its sources before you see it. '
-        "If the indexed documents do not support the question, Trellis refuses instead of "
+        "If the indexed documents do not support the question, Vellum refuses instead of "
         "guessing.</p>"
         "</section>"
     )
@@ -325,9 +325,9 @@ def render_flow_html() -> str:
 def render_landing_nav_html() -> str:
     return (
         '<header class="land-nav">'
-        '<div class="land-brand"><span class="land-brand-mark">T</span>'
-        '<span class="land-brand-name">Trellis</span></div>'
-        '<span class="land-nav-chip">Enterprise search · OpenRouter</span>'
+        '<div class="land-brand"><span class="land-brand-mark">V</span>'
+        '<span class="land-brand-name">Vellum</span></div>'
+        '<span class="land-nav-chip">Multi-provider · Cited search</span>'
         "</header>"
     )
 
@@ -335,10 +335,10 @@ def render_landing_nav_html() -> str:
 def render_landing_features_html() -> str:
     features = [
         (
-            "OpenRouter only",
-            "One key, every stage",
-            "Embeddings, reranking, answer generation and the evaluation judge all run through "
-            + "OpenRouter. Nothing else to configure.",
+            "Any provider",
+            "Bring your own API",
+            "Use OpenRouter, OpenAI, Google Gemini, Anthropic Claude, or any OpenAI-compatible "
+            + "endpoint. Runs offline with no key configured.",
         ),
         (
             "Grounded by default",
@@ -365,16 +365,18 @@ def render_landing_features_html() -> str:
 
 def render_landing_hero_html(settings: Settings | None = None) -> str:
     banner = ""
-    if settings is not None and not settings.has_openrouter_key:
+    if settings is not None and not settings.has_api_key:
         banner = (
-            '<div class="es-banner">Offline demo · add '
-            '<span class="mono">OPENROUTER_API_KEY</span> to use OpenRouter models</div>'
+            '<div class="es-banner">Offline demo · add an API key '
+            '(<span class="mono">OPENROUTER</span>, <span class="mono">OPENAI</span>, '
+            '<span class="mono">GOOGLE</span>, or <span class="mono">ANTHROPIC</span>) '
+            "to use live models</div>"
         )
     return (
         '<section class="es-hero landing-hero">'
-        '<div class="es-eyebrow">Trellis</div>'
+        '<div class="es-eyebrow">Vellum</div>'
         '<h1 class="es-title">Answers you can trace.</h1>'
-        '<p class="es-sub">Search across GitHub, Confluence, Slack, Jira and more. Trellis '
+        '<p class="es-sub">Search across GitHub, Confluence, Slack, Jira and more. Vellum '
         "finds the right passages, writes an answer, and links every claim to the document "
         "behind it.</p>"
         f"{banner}</section>"
@@ -904,14 +906,16 @@ def _inject_css() -> None:
 
 def _hero(settings: Settings) -> None:
     banner = ""
-    if not settings.has_openrouter_key:
+    if not settings.has_api_key:
         banner = (
-            '<div class="es-banner">Offline demo · add '
-            '<span class="mono">OPENROUTER_API_KEY</span> to use OpenRouter models</div>'
+            '<div class="es-banner">Offline demo · add an API key '
+            '(<span class="mono">OPENROUTER</span>, <span class="mono">OPENAI</span>, '
+            '<span class="mono">GOOGLE</span>, or <span class="mono">ANTHROPIC</span>) '
+            "to use live models</div>"
         )
     st.markdown(
         '<section class="es-hero">'
-        '<div class="es-eyebrow">Trellis</div>'
+        '<div class="es-eyebrow">Vellum</div>'
         '<h1 class="es-title">Answers you can trace.</h1>'
         '<p class="es-sub">Ask across GitHub, Confluence, Slack and more. '
         "Every claim links to the document behind it.</p>"
@@ -923,16 +927,25 @@ def _hero(settings: Settings) -> None:
 def _sidebar_brand() -> None:
     st.markdown(
         '<div class="side-brand">'
-        '<div class="side-brand-mark">T</div>'
-        '<div><div class="side-brand-name">Trellis</div>'
+        '<div class="side-brand-mark">V</div>'
+        '<div><div class="side-brand-name">Vellum</div>'
         '<div class="side-brand-sub">Enterprise search workspace</div></div></div>',
         unsafe_allow_html=True,
     )
 
 
 def _sidebar_status(settings: Settings, service: SearchService, count: int) -> None:
-    provider = "OpenRouter connected" if settings.has_openrouter_key else "Offline demo"
-    css = "pill-green" if settings.has_openrouter_key else "pill-muted"
+    active = settings.active_llm_provider
+    provider_labels = {
+        "openrouter": "OpenRouter connected",
+        "openai": "OpenAI connected",
+        "google": "Google connected",
+        "anthropic": "Anthropic connected",
+        "custom": "Custom API connected",
+        "offline": "Offline demo",
+    }
+    provider = provider_labels.get(active, f"{active} connected")
+    css = "pill-green" if active != "offline" else "pill-muted"
     rows = [
         ("Chunks", f"{count:,}"),
         ("Embedder", short_model(service.embedder.name)),
@@ -947,7 +960,7 @@ def _sidebar_status(settings: Settings, service: SearchService, count: int) -> N
     )
     st.markdown(
         f'<div class="side-label">Workspace</div>'
-        f'<span class="pill {css}"><i class="dot"></i>{provider}</span>'
+        f'<span class="pill {css}"><i class="dot"></i>{esc(provider)}</span>'
         f'<div class="side-stats">{stats}</div>',
         unsafe_allow_html=True,
     )
@@ -1340,8 +1353,12 @@ def _flow_toggle(key: str, *, full_width: bool = False) -> None:
 
 def _landing() -> None:
     """Public landing page: name, value proposition and the flow button."""
+    try:
+        settings: Settings | None = get_settings()
+    except Exception:  # noqa: BLE001 - landing page should still render if env is malformed
+        settings = None
     st.html(render_landing_nav_html())
-    st.markdown(render_landing_hero_html(), unsafe_allow_html=True)
+    st.markdown(render_landing_hero_html(settings), unsafe_allow_html=True)
     open_col, how_col, _spacer = st.columns([1.05, 1.25, 2.7], gap="small")
     with open_col:
         if st.button(
@@ -1354,15 +1371,15 @@ def _landing() -> None:
         st.html(render_flow_html())
     st.html(render_landing_features_html())
     st.markdown(
-        '<p class="landing-foot">Trellis · Enterprise search with citations, '
-        "powered by OpenRouter.</p>",
+        '<p class="landing-foot">Vellum · Enterprise search with citations — '
+        "OpenRouter, OpenAI, Google Gemini, Anthropic Claude, or any OpenAI-compatible API.</p>",
         unsafe_allow_html=True,
     )
 
 
 def main() -> None:
     st.set_page_config(
-        page_title="Trellis — Enterprise Search",
+        page_title="Vellum — Enterprise Search",
         page_icon="🔍",
         layout="wide",
         initial_sidebar_state="auto",

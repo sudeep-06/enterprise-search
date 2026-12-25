@@ -222,7 +222,7 @@ def test_network_error_is_retried_and_wrapped() -> None:
 
 
 def test_client_requires_an_api_key() -> None:
-    with pytest.raises(OpenRouterError, match="OPENROUTER_API_KEY"):
+    with pytest.raises(OpenRouterError, match="API key"):
         OpenRouterClient(api_key="")
 
 

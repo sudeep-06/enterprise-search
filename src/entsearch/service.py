@@ -149,7 +149,7 @@ class SearchService:
 
     def health(self) -> dict:
         count = self.store.count()
-        provider = "openrouter" if self.settings.has_openrouter_key else "offline"
+        provider = self.settings.active_llm_provider
         return {
             "status": "ok" if count else "empty",
             "chunks_indexed": count,

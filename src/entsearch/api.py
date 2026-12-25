@@ -108,8 +108,8 @@ def create_app() -> FastAPI:
         app.state.service.close()
 
     app = FastAPI(
-        title="Trellis API",
-        description="Cited question answering over company documents, powered by OpenRouter.",
+        title="Vellum API",
+        description="Cited question answering over company documents (OpenRouter, OpenAI, Google, Anthropic, or custom OpenAI-compatible APIs).",
         version=VERSION,
         lifespan=lifespan,
     )
@@ -173,7 +173,7 @@ def create_app() -> FastAPI:
     @app.get("/")
     def root() -> dict:
         return {
-            "service": "Trellis API",
+            "service": "Vellum API",
             "version": VERSION,
             "docs": "/docs",
             "health": "/health",

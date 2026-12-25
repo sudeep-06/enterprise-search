@@ -155,7 +155,7 @@ def cmd_ui(args: argparse.Namespace) -> int:
     import subprocess
     import sys
 
-    script = Path(__file__).with_name("ui.py")
+    script = Path(__file__).resolve().parents[2] / "streamlit_app.py"
     command = [
         sys.executable,
         "-m",

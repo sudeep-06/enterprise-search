@@ -85,7 +85,7 @@ def test_root_describes_the_api(tmp_path: Path, monkeypatch) -> None:
         response = client.get("/")
         assert response.status_code == 200
         body = response.json()
-        assert body["service"] == "Trellis API"
+        assert body["service"] == "Vellum API"
         assert "/answer" in body["endpoints"]
 
 

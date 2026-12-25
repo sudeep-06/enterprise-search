@@ -71,25 +71,35 @@ class OpenRouterClient:
         api_key: str,
         base_url: str = DEFAULT_BASE_URL,
         *,
+        provider: str = "openrouter",
         site_url: str = "",
-        app_name: str = "Trellis",
+        app_name: str = "Vellum",
         timeout: float = 90.0,
         max_retries: int = 4,
         transport: httpx.BaseTransport | None = None,
     ) -> None:
         if not api_key or not api_key.strip():
-            raise OpenRouterError("OPENROUTER_API_KEY is not configured")
+            raise OpenRouterError("API key is not configured")
         self.api_key = api_key.strip()
+        self.provider = (provider or "openrouter").strip().lower()
         self.base_url = (base_url or DEFAULT_BASE_URL).rstrip("/")
         self.max_retries = max(1, int(max_retries))
-        headers = {
-            "Authorization": f"Bearer {self.api_key}",
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-            "X-Title": app_name or "Trellis",
-        }
-        if site_url:
-            headers["HTTP-Referer"] = site_url
+        if self.provider == "anthropic":
+            headers = {
+                "x-api-key": self.api_key,
+                "anthropic-version": "2023-06-01",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            }
+        else:
+            headers = {
+                "Authorization": f"Bearer {self.api_key}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+                "X-Title": app_name or "Vellum",
+            }
+            if site_url and self.provider == "openrouter":
+                headers["HTTP-Referer"] = site_url
         self._client = httpx.Client(timeout=timeout, transport=transport, headers=headers)
 
     # --- plumbing ----------------------------------------------------------
@@ -156,7 +166,36 @@ class OpenRouterClient:
         temperature: float | None = None,
         response_format: dict[str, Any] | None = None,
     ) -> ChatResult:
-        payload: dict[str, Any] = {"model": model, "messages": messages}
+        if self.provider == "anthropic":
+            system_parts = [m["content"] for m in messages if m.get("role") == "system"]
+            non_system = [
+                {"role": m["role"], "content": m["content"]}
+                for m in messages
+                if m.get("role") != "system"
+            ]
+            payload: dict[str, Any] = {
+                "model": model,
+                "messages": non_system,
+                "max_tokens": int(max_tokens or 1024),
+            }
+            if system_parts:
+                payload["system"] = "\n\n".join(system_parts)
+            if temperature is not None:
+                payload["temperature"] = temperature
+            data = self._post("messages", payload)
+            blocks = data.get("content") or []
+            text = "".join(
+                str(block.get("text", ""))
+                for block in blocks
+                if isinstance(block, dict) and block.get("type") == "text"
+            )
+            return ChatResult(
+                text=text.strip(),
+                model=str(data.get("model") or model),
+                usage=dict(data.get("usage") or {}),
+            )
+
+        payload = {"model": model, "messages": messages}
         if max_tokens is not None:
             payload["max_tokens"] = max_tokens
         if temperature is not None:
@@ -242,12 +281,18 @@ class OpenRouterClient:
 
 
 def client_from_settings(settings: Any) -> OpenRouterClient:
-    """Build the OpenRouter client from app settings."""
+    """Build the model-provider client from app settings."""
+    provider = getattr(settings, "active_llm_provider", "openrouter")
+    api_key = getattr(settings, "active_api_key", "") or getattr(settings, "openrouter_api_key", "")
+    base_url = getattr(settings, "active_base_url", "") or getattr(
+        settings, "openrouter_base_url", DEFAULT_BASE_URL
+    )
     return OpenRouterClient(
-        api_key=settings.openrouter_api_key,
-        base_url=settings.openrouter_base_url,
+        api_key=api_key,
+        base_url=base_url,
+        provider=provider if provider != "offline" else "openrouter",
         site_url=getattr(settings, "openrouter_site_url", ""),
-        app_name=getattr(settings, "openrouter_app_name", "Trellis"),
+        app_name=getattr(settings, "openrouter_app_name", "Vellum"),
         timeout=float(getattr(settings, "openrouter_timeout_s", 90.0)),
         max_retries=int(getattr(settings, "openrouter_max_retries", 4)),
     )

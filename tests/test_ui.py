@@ -218,17 +218,17 @@ def test_flow_html_lists_every_step() -> None:
 
 def test_landing_hero_and_features_are_branded() -> None:
     hero = ui.render_landing_hero_html()
-    assert "Trellis" in hero
+    assert "Vellum" in hero
     assert "Answers you can trace." in hero
     features = ui.render_landing_features_html()
-    assert "One key, every stage" in features
+    assert "Bring your own API" in features
     assert "Citations or a refusal" in features
     assert "Private by design" in features
 
 
 def test_static_landing_page_has_flow_button_and_workspace_cta() -> None:
     page = (ROOT / "landing" / "index.html").read_text(encoding="utf-8")
-    assert "Trellis" in page
+    assert "Vellum" in page
     assert "Answers you can trace." in page
     assert "data-flow-toggle" in page
     assert ">How it works<" in page
@@ -241,7 +241,7 @@ def test_landing_how_it_works_flow_button_toggles(tmp_path: Path, monkeypatch) -
     assert not at.exception
     page = _markdown(at)
     assert "Answers you can trace." in page
-    assert "One key, every stage" in page
+    assert "Bring your own API" in page
     assert "From question to cited answer." not in page
 
     how = next(button for button in at.button if button.label == "How it works")
