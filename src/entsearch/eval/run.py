@@ -57,7 +57,7 @@ def evaluate(
 ) -> dict:
     settings = settings or get_settings()
     service = service or SearchService(settings)
-    judge = Judge.from_settings(settings.openai_api_key, settings.answer_model)
+    judge = Judge.from_settings(settings)
     principal = Principal(subject="eval", groups=frozenset(config.groups))
     report: dict[str, dict] = {}
 

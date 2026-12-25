@@ -1,8 +1,9 @@
 """Embeddings.
 
-Production path: OpenAI text-embedding-3-large (3072 dims).
-Offline path: a hashing embedder so the whole pipeline runs with no keys and no network.
-The hashing embedder is deterministic and lexical; use it for plumbing, not for quality.
+Production path: OpenRouter's embeddings endpoint (default `openai/text-embedding-3-large`,
+3072 dimensions). Offline path: a deterministic hashing embedder so ingestion, retrieval and
+tests run with no key and no network. The hashing embedder is lexical; use it for plumbing,
+not for semantic quality.
 """
 
 from __future__ import annotations
@@ -13,9 +14,8 @@ import math
 from collections import Counter
 from typing import Protocol
 
-from tenacity import retry, stop_after_attempt, wait_exponential
-
 from .config import Settings
+from .openrouter import OpenRouterClient, OpenRouterError, client_from_settings
 from .text import tokenize
 
 
@@ -28,22 +28,28 @@ class Embedder(Protocol):
     def embed_query(self, text: str) -> list[float]: ...
 
 
-class OpenAIEmbedder:
-    def __init__(self, api_key: str, model: str, dim: int, batch_size: int = 64) -> None:
-        from openai import OpenAI
-
-        self.client = OpenAI(api_key=api_key)
+class OpenRouterEmbedder:
+    def __init__(
+        self,
+        client: OpenRouterClient,
+        model: str,
+        dim: int,
+        batch_size: int = 64,
+    ) -> None:
+        self.client = client
         self.model = model
         self.dim = dim
-        self.batch_size = batch_size
-        self.name = f"openai:{model}:{dim}"
+        self.batch_size = max(1, batch_size)
+        self.name = f"openrouter:{model}:{dim}"
 
-    @retry(stop=stop_after_attempt(4), wait=wait_exponential(min=1, max=20), reraise=True)
     def _embed(self, batch: list[str]) -> list[list[float]]:
-        response = self.client.embeddings.create(
-            model=self.model, input=batch, dimensions=self.dim, encoding_format="float"
-        )
-        return [item.embedding for item in response.data]
+        vectors = self.client.embed(model=self.model, inputs=batch, dimensions=self.dim)
+        if vectors and len(vectors[0]) != self.dim:
+            raise OpenRouterError(
+                f"{self.model} returned {len(vectors[0])} dimensions, expected {self.dim}. "
+                f"Set EMBEDDING_DIM={len(vectors[0])} and re-ingest with --recreate."
+            )
+        return vectors
 
     def embed_documents(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
@@ -82,10 +88,11 @@ class HashingEmbedder:
         return self._embed(text)
 
 
-def get_embedder(settings: Settings) -> Embedder:
-    if settings.use_openai:
-        return OpenAIEmbedder(
-            api_key=settings.openai_api_key,
+def get_embedder(settings: Settings, *, client: OpenRouterClient | None = None) -> Embedder:
+    provider = settings.resolve_provider("embedding")
+    if provider == "openrouter":
+        return OpenRouterEmbedder(
+            client or client_from_settings(settings),
             model=settings.embedding_model,
             dim=settings.embedding_dim,
             batch_size=settings.embedding_batch_size,

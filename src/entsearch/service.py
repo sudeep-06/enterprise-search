@@ -1,8 +1,9 @@
-"""The service layer: search, answer with citations, health."""
+"""The service layer: search, answer with citations, health, ingestion."""
 
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 from .access import Principal
 from .answer import (
@@ -16,6 +17,7 @@ from .answer import (
 from .config import Settings, get_settings
 from .embeddings import get_embedder
 from .models import AnswerResult, Citation, RetrievedChunk
+from .openrouter import client_from_settings
 from .rerank import get_reranker
 from .retrieve import Retriever
 from .store import ChunkStore
@@ -34,9 +36,12 @@ class SearchService:
     def __init__(self, settings: Settings | None = None, store: ChunkStore | None = None) -> None:
         self.settings = settings or get_settings()
         self.store = store or ChunkStore(self.settings)
-        self.embedder = get_embedder(self.settings)
-        self.reranker = get_reranker(self.settings)
-        self.generator = get_answer_generator(self.settings)
+        self.client = (
+            client_from_settings(self.settings) if self.settings.has_openrouter_key else None
+        )
+        self.embedder = get_embedder(self.settings, client=self.client)
+        self.reranker = get_reranker(self.settings, client=self.client)
+        self.generator = get_answer_generator(self.settings, client=self.client)
         self.retriever = Retriever(self.store, self.embedder, self.reranker, self.settings)
 
     def search(
@@ -109,6 +114,7 @@ class SearchService:
                 answer, used, unverified, refused = retry
         latencies["validate_ms"] = round((time.perf_counter() - start) * 1000, 2)
 
+        usage = dict(getattr(self.generator, "last_usage", {}) or {})
         return AnswerResult(
             question=question,
             answer=answer,
@@ -120,16 +126,43 @@ class SearchService:
             model=self.generator.name,
             unverified=unverified,
             refused=refused,
+            usage=usage,
+        )
+
+    def ingest(
+        self,
+        paths: list[Path],
+        *,
+        recreate: bool = False,
+        max_documents: int | None = None,
+    ) -> dict:
+        """Ingest more documents into the live index using the service's own store."""
+        from .ingest import ingest
+
+        return ingest(
+            paths,
+            self.settings,
+            recreate=recreate,
+            max_documents=max_documents,
+            store=self.store,
         )
 
     def health(self) -> dict:
         count = self.store.count()
+        provider = "openrouter" if self.settings.has_openrouter_key else "offline"
         return {
             "status": "ok" if count else "empty",
             "chunks_indexed": count,
+            "provider": provider,
+            "llm_provider": provider,
             "embedder": self.embedder.name,
             "reranker": self.reranker.name,
             "generator": self.generator.name,
+            "models": {
+                "embedding": self.settings.embedding_model,
+                "rerank": self.settings.rerank_model,
+                "answer": self.settings.answer_model,
+            },
             "retrieval_mode": self.settings.retrieval_mode,
             "chunking": {
                 "strategy": self.settings.chunk_strategy,
@@ -146,3 +179,5 @@ class SearchService:
 
     def close(self) -> None:
         self.store.close()
+        if self.client is not None:
+            self.client.close()

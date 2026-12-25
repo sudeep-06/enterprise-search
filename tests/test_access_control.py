@@ -129,6 +129,7 @@ def test_can_read_public_restricted_and_admin() -> None:
 # --- index and retrieval ---------------------------------------------------
 def local_settings(tmp_path: Path) -> Settings:
     return Settings(
+        openrouter_api_key="",
         embedding_provider="hashing",
         # Test isolation: a local .env may point QDRANT_URL at a real server.
         qdrant_url="",
@@ -140,6 +141,7 @@ def local_settings(tmp_path: Path) -> Settings:
         top_k=5,
         candidate_k=20,
         rerank_provider="lexical",
+        generation_provider="extractive",
         access_policy_path=str(write_policy(tmp_path)),
     )
 

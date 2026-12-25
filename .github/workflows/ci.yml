@@ -19,10 +19,10 @@ jobs:
     env:
       # Offline configuration: no API keys, no model calls, no Qdrant server.
       # The tests use an embedded Qdrant in a temporary directory.
-      OPENAI_API_KEY: ""
-      COHERE_API_KEY: ""
+      OPENROUTER_API_KEY: ""
       EMBEDDING_PROVIDER: hashing
       RERANK_PROVIDER: lexical
+      GENERATION_PROVIDER: extractive
       QDRANT_URL: ""
       QDRANT_API_KEY: ""
       ALLOW_ANONYMOUS: "false"
@@ -39,7 +39,7 @@ jobs:
         run: uv sync --frozen
 
       - name: Ruff
-        run: uv run ruff check src tests scripts --output-format concise
+        run: uv run ruff check src tests scripts streamlit_app.py --output-format concise
 
       - name: Pytest
         run: uv run pytest

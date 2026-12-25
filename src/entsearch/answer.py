@@ -17,6 +17,7 @@ import re
 
 from .config import Settings
 from .models import Citation, RetrievedChunk
+from .openrouter import OpenRouterClient, client_from_settings
 from .text import tokenize, truncate
 
 MARKER = re.compile(r"\[(\d{1,2})\]")
@@ -114,26 +115,30 @@ class AnswerGenerator:
         raise NotImplementedError
 
 
-class OpenAIAnswerGenerator(AnswerGenerator):
-    def __init__(
-        self, api_key: str, model: str, max_tokens: int, client: object | None = None
-    ) -> None:
-        if client is None:
-            from openai import OpenAI
-
-            client = OpenAI(api_key=api_key)
+class OpenRouterAnswerGenerator(AnswerGenerator):
+    def __init__(self, client: OpenRouterClient, model: str, max_tokens: int) -> None:
         self.client = client
         self.model = model
         self.max_tokens = max_tokens
-        self.name = f"openai:{model}"
+        self.name = f"openrouter:{model}"
+        self.last_usage: dict[str, float] = {}
 
-    def _complete(self, messages: list[dict], max_tokens: int) -> str:
-        response = self.client.chat.completions.create(
-            model=self.model, messages=messages, max_completion_tokens=max_tokens
+    def _record_usage(self, usage: dict) -> None:
+        for key, value in usage.items():
+            if isinstance(value, (int, float)) and not isinstance(value, bool):
+                self.last_usage[key] = self.last_usage.get(key, 0.0) + float(value)
+
+    def _complete(self, messages: list[dict[str, str]], max_tokens: int) -> str:
+        result = self.client.chat(
+            model=self.model,
+            messages=messages,
+            max_tokens=max_tokens,
         )
-        return (response.choices[0].message.content or "").strip()
+        self._record_usage(result.usage)
+        return result.text
 
     def generate(self, question: str, context: str) -> str:
+        self.last_usage = {}
         return self._complete(
             [
                 {"role": "system", "content": SYSTEM_PROMPT},
@@ -150,7 +155,9 @@ class OpenAIAnswerGenerator(AnswerGenerator):
                 {"role": "assistant", "content": previous},
                 {
                     "role": "user",
-                    "content": STRICT_RETRY.format(markers=", ".join(f"[{i}]" for i in range(1, markers + 1))),
+                    "content": STRICT_RETRY.format(
+                        markers=", ".join(f"[{i}]" for i in range(1, markers + 1))
+                    ),
                 },
             ],
             self.max_tokens,
@@ -170,7 +177,7 @@ class ExtractiveAnswerGenerator(AnswerGenerator):
         self.max_sentences = max_sentences
 
     def generate(self, question: str, context: str) -> str:
-        terms = {t for t in tokenize(question) if len(t) > 2}
+        terms = {t for t in tokenize(question, drop_stopwords=True) if len(t) > 2}
         scored: list[tuple[float, int, str]] = []
         for match in DOCUMENT_BLOCK.finditer(context):
             block_no = int(match.group(1))
@@ -178,7 +185,7 @@ class ExtractiveAnswerGenerator(AnswerGenerator):
                 sentence = " ".join(sentence.split())
                 if len(sentence) < 40:
                     continue
-                tokens = set(tokenize(sentence))
+                tokens = set(tokenize(sentence, drop_stopwords=True))
                 overlap = len(terms & tokens)
                 if overlap < 2:
                     continue
@@ -198,9 +205,14 @@ class ExtractiveAnswerGenerator(AnswerGenerator):
         return " ".join(f"{sentence} [{block_no}]" for block_no, sentence in picked)
 
 
-def get_answer_generator(settings: Settings) -> AnswerGenerator:
-    if settings.use_openai:
-        return OpenAIAnswerGenerator(
-            settings.openai_api_key, settings.answer_model, settings.answer_max_tokens
+def get_answer_generator(
+    settings: Settings, *, client: OpenRouterClient | None = None
+) -> AnswerGenerator:
+    provider = settings.resolve_provider("generation")
+    if provider == "openrouter":
+        return OpenRouterAnswerGenerator(
+            client or client_from_settings(settings),
+            model=settings.answer_model,
+            max_tokens=settings.answer_max_tokens,
         )
     return ExtractiveAnswerGenerator()

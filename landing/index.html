@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trellis — Answers you can trace.</title>
+  <meta name="description" content="Trellis is enterprise search with cited answers: one OpenRouter key, retrieval over your company documents, and a citation for every claim.">
+  <style>
+    :root {
+      --ink: #1d1d1f;
+      --muted: #6e6e73;
+      --faint: #86868b;
+      --line: rgba(0, 0, 0, 0.08);
+      --card: #ffffff;
+      --canvas: #f5f5f7;
+      --accent: #0071e3;
+      --accent-hover: #0077ed;
+      --green: #1f8a3b;
+      --radius: 22px;
+    }
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      background: var(--canvas);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+        "Helvetica Neue", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      line-height: 1.5;
+    }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 0 2rem; }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+      padding: 1.4rem 0 0.6rem;
+    }
+    .brand { display: flex; align-items: center; gap: 0.65rem; }
+    .brand-mark {
+      width: 36px; height: 36px; border-radius: 11px; display: grid; place-items: center;
+      background: linear-gradient(145deg, #2b8cff, #0062cc); color: #fff;
+      font-weight: 700; font-size: 1rem; box-shadow: 0 4px 12px rgba(0, 113, 227, 0.28);
+    }
+    .brand-name { font-size: 1.05rem; font-weight: 600; letter-spacing: -0.015em; }
+    .nav-links { display: flex; align-items: center; gap: 1.3rem; font-size: 0.88rem; }
+    .nav-link {
+      color: var(--muted); font-weight: 500; transition: color 0.18s ease;
+      background: transparent; border: 0; padding: 0.4rem 0.2rem; cursor: pointer;
+    }
+    .nav-link:hover { color: var(--ink); }
+    .nav-cta {
+      display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.5rem 1rem;
+      border-radius: 999px; background: var(--accent); color: #fff; font-weight: 500;
+      font-size: 0.85rem; box-shadow: 0 2px 8px rgba(0, 113, 227, 0.28);
+      transition: background 0.18s ease, transform 0.12s ease;
+    }
+    .nav-cta:hover { background: var(--accent-hover); }
+    .nav-cta:active { transform: scale(0.985); }
+
+    /* Hero */
+    .hero {
+      display: grid; grid-template-columns: minmax(0, 1.08fr) minmax(0, 0.92fr);
+      gap: 3rem; align-items: center; padding: 4.2rem 0 4rem;
+    }
+    .eyebrow {
+      font-size: 0.78rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 0.9rem;
+    }
+    h1 {
+      font-size: clamp(2.9rem, 6.2vw, 5rem); line-height: 1.03; font-weight: 700;
+      letter-spacing: -0.045em; margin: 0 0 1.1rem; color: var(--ink);
+    }
+    .hero-sub {
+      font-size: 1.18rem; line-height: 1.55; color: var(--muted); margin: 0 0 1.9rem;
+      max-width: 34rem; letter-spacing: -0.01em;
+    }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.7rem; align-items: center; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 0.45rem;
+      min-height: 46px; padding: 0.72rem 1.35rem; border-radius: 999px; border: 1px solid transparent;
+      font-size: 0.95rem; font-weight: 500; cursor: pointer; letter-spacing: -0.005em;
+      transition: background 0.18s ease, box-shadow 0.18s ease, border-color 0.18s ease, transform 0.12s ease;
+    }
+    .btn:active { transform: scale(0.985); }
+    .btn-primary {
+      background: var(--accent); color: #fff; box-shadow: 0 2px 8px rgba(0, 113, 227, 0.3);
+    }
+    .btn-primary:hover { background: var(--accent-hover); }
+    .btn-secondary {
+      background: rgba(0, 0, 0, 0.045); color: var(--ink); border-color: rgba(0, 0, 0, 0.05);
+    }
+    .btn-secondary:hover { background: rgba(0, 0, 0, 0.075); border-color: rgba(0, 0, 0, 0.08); }
+    .hero-note {
+      display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; margin-top: 1.7rem;
+      font-size: 0.8rem; color: var(--faint);
+    }
+    .hero-note span {
+      display: inline-flex; align-items: center; gap: 0.35rem; padding: 0.26rem 0.62rem;
+      border-radius: 999px; background: rgba(0, 0, 0, 0.045); color: #5b5b60;
+    }
+    .hero-note i {
+      width: 6px; height: 6px; border-radius: 50%; background: var(--green);
+      display: inline-block;
+    }
+
+    /* Answer preview card */
+    .preview-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 1.6rem 1.7rem 1.35rem;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.04);
+    }
+    .preview-label {
+      display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.8rem;
+      font-size: 0.7rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--faint);
+    }
+    .preview-question { font-size: 0.86rem; font-weight: 500; color: var(--muted); margin: 0 0 0.75rem; }
+    .preview-answer {
+      font-size: 1.07rem; line-height: 1.62; letter-spacing: -0.008em; color: var(--ink); margin: 0 0 1.25rem;
+    }
+    .cite {
+      display: inline-flex; align-items: center; justify-content: center; vertical-align: 0.12em;
+      min-width: 1.35em; height: 1.35em; padding: 0 0.32em; margin: 0 0.12em; border-radius: 7px;
+      background: rgba(0, 113, 227, 0.1); color: var(--accent); font-size: 0.72em;
+      font-weight: 600; line-height: 1;
+    }
+    .pill {
+      display: inline-flex; align-items: center; gap: 0.38rem; font-size: 0.76rem;
+      font-weight: 500; padding: 0.28rem 0.7rem; border-radius: 999px;
+      background: rgba(31, 138, 59, 0.1); color: var(--green);
+    }
+    .pill i { width: 6px; height: 6px; border-radius: 50%; background: currentColor; display: inline-block; }
+    .meta-row { display: flex; flex-wrap: wrap; gap: 0.45rem; align-items: center; margin-bottom: 1.15rem; }
+    .meta-chip {
+      font-size: 0.76rem; color: var(--muted); background: rgba(0, 0, 0, 0.045);
+      padding: 0.28rem 0.65rem; border-radius: 999px; white-space: nowrap;
+    }
+    .source-card {
+      background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+      padding: 1.05rem 1.15rem; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.03);
+    }
+    .source-top { display: flex; gap: 0.7rem; align-items: flex-start; }
+    .source-num {
+      flex: none; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center;
+      background: rgba(0, 113, 227, 0.1); color: var(--accent); font-size: 0.8rem; font-weight: 600;
+    }
+    .source-title { font-size: 0.92rem; font-weight: 600; letter-spacing: -0.01em; line-height: 1.35; }
+    .source-meta { display: flex; gap: 0.5rem; align-items: center; margin-top: 0.28rem; font-size: 0.74rem; color: var(--faint); }
+    .tag {
+      font-size: 0.68rem; font-weight: 550; text-transform: uppercase; letter-spacing: 0.05em;
+      padding: 0.15rem 0.48rem; border-radius: 999px; background: rgba(0, 0, 0, 0.055); color: #515154;
+    }
+    .source-snippet {
+      margin: 0.8rem 0 0; padding-left: 0.8rem; border-left: 2px solid rgba(0, 0, 0, 0.1);
+      font-size: 0.86rem; line-height: 1.55; color: #424245;
+    }
+
+    /* Flow */
+    .flow {
+      background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+      padding: 1.8rem 1.9rem 1.5rem; margin: 0 0 1.4rem;
+      box-shadow: 0 18px 50px rgba(0, 0, 0, 0.07), 0 1px 3px rgba(0, 0, 0, 0.04);
+      animation: rise 0.35s ease both; scroll-margin-top: 1.5rem;
+    }
+    .flow[hidden] { display: none; }
+    @keyframes rise {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .flow-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; margin-bottom: 1.2rem; }
+    .flow-title { font-size: 1.45rem; font-weight: 600; letter-spacing: -0.025em; margin: 0.35rem 0 0; }
+    .flow-count {
+      flex: none; font-size: 0.74rem; color: var(--muted); background: rgba(0, 0, 0, 0.045);
+      border-radius: 999px; padding: 0.25rem 0.65rem;
+    }
+    .flow-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0.85rem; }
+    .flow-step {
+      position: relative; background: #f9f9fb; border: 1px solid var(--line);
+      border-radius: 14px; padding: 0.9rem 0.9rem 0.85rem;
+    }
+    .flow-step:not(:last-child)::after {
+      content: "→"; position: absolute; right: -0.68rem; top: 1.05rem;
+      font-size: 0.82rem; color: var(--faint);
+    }
+    .flow-step-top { display: flex; align-items: center; gap: 0.45rem; margin-bottom: 0.5rem; }
+    .flow-num {
+      width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+      background: rgba(0, 113, 227, 0.1); color: var(--accent); font-size: 0.74rem; font-weight: 600; flex: none;
+    }
+    .flow-step-title { font-size: 0.9rem; font-weight: 600; letter-spacing: -0.01em; }
+    .flow-step p { font-size: 0.78rem; line-height: 1.5; color: var(--muted); margin: 0; }
+    .flow-foot {
+      font-size: 0.84rem; line-height: 1.55; color: var(--muted); margin: 1rem 0 0;
+      padding-top: 0.95rem; border-top: 1px solid var(--line);
+    }
+
+    /* Features */
+    .features-title { margin: 4.4rem 0 0.55rem; font-size: 1.9rem; font-weight: 600; letter-spacing: -0.03em; }
+    .features-sub { margin: 0 0 1.5rem; color: var(--muted); font-size: 1rem; }
+    .features { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1rem; }
+    .feature {
+      background: var(--card); border: 1px solid var(--line); border-radius: 20px;
+      padding: 1.5rem 1.5rem 1.4rem; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.04);
+    }
+    .feature-label {
+      font-size: 0.68rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--accent); margin-bottom: 0.65rem;
+    }
+    .feature h3 { font-size: 1.08rem; font-weight: 600; letter-spacing: -0.015em; margin: 0 0 0.5rem; }
+    .feature p { font-size: 0.9rem; line-height: 1.55; color: var(--muted); margin: 0; }
+
+    /* Closing CTA + footer */
+    .closing {
+      margin: 3.6rem 0 0; background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 2.2rem 2rem; display: flex; align-items: center;
+      justify-content: space-between; gap: 1.5rem; flex-wrap: wrap;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.05);
+    }
+    .closing h2 { font-size: 1.8rem; letter-spacing: -0.03em; font-weight: 600; margin: 0 0 0.35rem; }
+    .closing p { margin: 0; color: var(--muted); font-size: 0.94rem; }
+    footer {
+      padding: 2.4rem 0 3rem; font-size: 0.8rem; color: var(--faint);
+      display: flex; justify-content: space-between; gap: 1rem; flex-wrap: wrap;
+    }
+    footer .foot-brand { display: inline-flex; align-items: center; gap: 0.5rem; color: var(--muted); font-weight: 500; }
+    footer .foot-mark {
+      width: 22px; height: 22px; border-radius: 7px; display: grid; place-items: center;
+      background: linear-gradient(145deg, #2b8cff, #0062cc); color: #fff; font-size: 0.68rem; font-weight: 700;
+    }
+
+    @media (max-width: 980px) {
+      .hero { grid-template-columns: 1fr; gap: 2.4rem; padding: 3rem 0 2.8rem; }
+      .hero-sub { max-width: 40rem; }
+      .preview-card { max-width: 34rem; }
+      .flow-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow-step:not(:last-child)::after { display: none; }
+      .features { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 760px) {
+      .wrap { padding: 0 1.1rem; }
+      .nav { padding-top: 1.1rem; }
+      .nav-links { gap: 0.8rem; }
+      .nav-link { display: none; }
+      .hero { padding: 2.4rem 0 2.4rem; }
+      h1 { font-size: clamp(2.6rem, 13vw, 3.4rem); }
+      .hero-sub { font-size: 1.05rem; }
+      .preview-card { padding: 1.3rem 1.2rem 1.1rem; }
+      .flow { padding: 1.35rem 1.15rem 1.15rem; }
+      .flow-grid { grid-template-columns: 1fr; }
+      .closing { padding: 1.6rem 1.3rem; }
+      .closing h2 { font-size: 1.5rem; }
+      footer { padding: 2rem 0; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      html { scroll-behavior: auto; }
+      * { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header class="nav">
+      <a class="brand" href="#top" aria-label="Trellis home">
+        <span class="brand-mark">T</span>
+        <span class="brand-name">Trellis</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <button type="button" class="nav-link" data-flow-toggle aria-controls="flow" aria-expanded="false">How it works</button>
+        <a class="nav-cta" data-workspace-link href="http://localhost:8501/?view=workspace">Open workspace <span aria-hidden="true">↗</span></a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <section class="hero">
+        <div>
+          <div class="eyebrow">Trellis</div>
+          <h1>Answers you can trace.</h1>
+          <p class="hero-sub">
+            Search across GitHub, Confluence, Slack, Jira and more. Trellis finds the right
+            passages, writes an answer, and links every claim to the document behind it.
+          </p>
+          <div class="actions">
+            <a class="btn btn-primary" data-workspace-link href="http://localhost:8501/?view=workspace">Open workspace <span aria-hidden="true">→</span></a>
+            <button type="button" class="btn btn-secondary" data-flow-toggle aria-controls="flow" aria-expanded="false">How it works</button>
+          </div>
+          <div class="hero-note" aria-label="Product highlights">
+            <span><i></i> Citations verified</span>
+            <span>One OpenRouter key</span>
+            <span>Access-aware retrieval</span>
+          </div>
+        </div>
+
+        <div class="preview-card" aria-label="Example cited answer">
+          <div class="preview-label"><span>Answer</span><span>Preview</span></div>
+          <p class="preview-question">What is the default per-file upload size limit?</p>
+          <p class="preview-answer">
+            The default per-file size limit is 10 MiB and the default total request size
+            limit is 50 MiB.<span class="cite">1</span>
+          </p>
+          <div class="meta-row">
+            <span class="pill"><i></i>Citations verified</span>
+            <span class="meta-chip">Hybrid</span>
+            <span class="meta-chip">1 source</span>
+          </div>
+          <div class="source-card">
+            <div class="source-top">
+              <span class="source-num">1</span>
+              <div>
+                <div class="source-title">Add multipart upload support to the compatible API</div>
+                <div class="source-meta"><span class="tag">GitHub</span><span>dsid_2b3c…f80102</span></div>
+              </div>
+            </div>
+            <blockquote class="source-snippet">
+              The default per-file size limit is 10 MiB and the default total request size
+              limit is 50 MiB. Limits are configurable per workspace.
+            </blockquote>
+          </div>
+        </div>
+      </section>
+
+      <section class="flow" id="flow" hidden aria-label="How Trellis works">
+        <div class="flow-head">
+          <div>
+            <div class="eyebrow">How it works</div>
+            <h2 class="flow-title">From question to cited answer.</h2>
+          </div>
+          <span class="flow-count">5 steps</span>
+        </div>
+        <div class="flow-grid">
+          <article class="flow-step">
+            <div class="flow-step-top"><span class="flow-num">1</span><span class="flow-step-title">Ask</span></div>
+            <p>A question in plain language, optionally narrowed to a source or retrieval mode.</p>
+          </article>
+          <article class="flow-step">
+            <div class="flow-step-top"><span class="flow-num">2</span><span class="flow-step-title">Retrieve</span></div>
+            <p>Dense vectors and BM25 keyword search run together in one Qdrant round trip, then reciprocal-rank fusion blends the two rankings.</p>
+          </article>
+          <article class="flow-step">
+            <div class="flow-step-top"><span class="flow-num">3</span><span class="flow-step-title">Rerank</span></div>
+            <p>OpenRouter reranks the top candidates so only the most relevant passages become context blocks.</p>
+          </article>
+          <article class="flow-step">
+            <div class="flow-step-top"><span class="flow-num">4</span><span class="flow-step-title">Answer</span></div>
+            <p>OpenRouter chat writes a response that must cite the context blocks as [1], [2], and so on.</p>
+          </article>
+          <article class="flow-step">
+            <div class="flow-step-top"><span class="flow-num">5</span><span class="flow-step-title">Verify</span></div>
+            <p>Citations are checked against the retrieved blocks. Unsupported answers get one strict retry, are flagged unverified, or are refused.</p>
+          </article>
+        </div>
+        <p class="flow-foot">
+          Every answer is checked against its sources before you see it. If the indexed
+          documents do not support the question, Trellis refuses instead of guessing.
+        </p>
+      </section>
+
+      <section aria-labelledby="features-title">
+        <h2 class="features-title" id="features-title">Built for answers you can stand behind.</h2>
+        <p class="features-sub">Everything needed for grounded company search, without a pile of providers.</p>
+        <div class="features">
+          <article class="feature">
+            <div class="feature-label">OpenRouter only</div>
+            <h3>One key, every stage</h3>
+            <p>Embeddings, reranking, answer generation and the evaluation judge all run through OpenRouter. Nothing else to configure.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-label">Grounded by default</div>
+            <h3>Citations or a refusal</h3>
+            <p>Every claim links to the document behind it. Uncited answers are retried once, flagged unverified, or declined.</p>
+          </article>
+          <article class="feature">
+            <div class="feature-label">Access aware</div>
+            <h3>Private by design</h3>
+            <p>Access rules filter results at retrieval time and again before the prompt. Hidden documents never reach the model.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="closing">
+        <div>
+          <h2>Start with your company's documents.</h2>
+          <p>Load the sample workspace, upload Markdown or JSONL, or explore raw ranked chunks.</p>
+        </div>
+        <a class="btn btn-primary" data-workspace-link href="http://localhost:8501/?view=workspace">Open workspace <span aria-hidden="true">→</span></a>
+      </section>
+    </main>
+
+    <footer>
+      <span class="foot-brand"><span class="foot-mark">T</span>Trellis</span>
+      <span>Enterprise search with citations · Powered by OpenRouter</span>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      var flow = document.getElementById("flow");
+      var toggles = Array.prototype.slice.call(document.querySelectorAll("[data-flow-toggle]"));
+
+      function setFlow(open) {
+        flow.hidden = !open;
+        toggles.forEach(function (toggle) {
+          toggle.textContent = open ? "Hide how it works" : "How it works";
+          toggle.setAttribute("aria-expanded", String(open));
+        });
+        if (open) {
+          flow.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
+      }
+
+      toggles.forEach(function (toggle) {
+        toggle.addEventListener("click", function () {
+          setFlow(flow.hidden);
+        });
+      });
+
+      // Point every workspace CTA at a deployed app with ?app=https://your-app.example
+      var app = new URLSearchParams(window.location.search).get("app");
+      if (app) {
+        Array.prototype.forEach.call(document.querySelectorAll("[data-workspace-link]"), function (link) {
+          link.href = app;
+        });
+      }
+    })();
+  </script>
+</body>
+</html>

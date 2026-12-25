@@ -1,12 +1,13 @@
 """Answer quality metrics.
 
 factuality / completeness  fraction of the benchmark's answer_facts supported by the
-                          answer. With an API key an LLM judge decides "supported";
-                          offline we use a lexical entailment proxy and label it.
-correctness               LLM judge against the gold answer (1-5, scaled to 0-1).
-                          Not available offline; reported as None.
-citation_validity         fraction of cited markers that point at a real context block.
-citation_coverage         fraction of answers that carry at least one citation.
+                           answer. With an OpenRouter key an LLM judge decides
+                           "supported"; offline we use a lexical entailment proxy and
+                           label it.
+correctness                LLM judge against the gold answer (0-1).
+                           Not available offline; reported as None.
+citation_validity          fraction of cited markers that point at a real context block.
+citation_coverage          fraction of answers that carry at least one citation.
 """
 
 from __future__ import annotations
@@ -14,6 +15,8 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 
+from ..config import Settings
+from ..openrouter import OpenRouterClient, OpenRouterError, client_from_settings
 from ..text import tokenize
 
 
@@ -49,16 +52,14 @@ Reply with JSON only:
 
 @dataclass
 class Judge:
-    client: object | None = None
-    model: str = "gpt-5-mini"
+    client: OpenRouterClient | None = None
+    model: str = "openai/gpt-5-mini"
 
     @classmethod
-    def from_settings(cls, api_key: str, model: str) -> Judge:
-        if not api_key:
-            return cls(None, model)
-        from openai import OpenAI
-
-        return cls(OpenAI(api_key=api_key), model)
+    def from_settings(cls, settings: Settings) -> Judge:
+        if not settings.has_openrouter_key:
+            return cls(None, settings.judge_model)
+        return cls(client_from_settings(settings), settings.judge_model)
 
     def score(self, question: str, gold: str, facts: list[str], answer: str) -> dict:
         if self.client is None:
@@ -71,14 +72,14 @@ class Judge:
         prompt = JUDGE_PROMPT.format(
             question=question, gold=gold, facts=json.dumps(facts), answer=answer
         )
-        response = self.client.chat.completions.create(  # type: ignore[attr-defined]
-            model=self.model,
-            messages=[{"role": "user", "content": prompt}],
-            response_format={"type": "json_object"},
-        )
         try:
-            data = json.loads(response.choices[0].message.content or "{}")
-        except json.JSONDecodeError:
+            result = self.client.chat(
+                model=self.model,
+                messages=[{"role": "user", "content": prompt}],
+                response_format={"type": "json_object"},
+            )
+            data = json.loads(result.text or "{}")
+        except (OpenRouterError, json.JSONDecodeError):
             data = {}
         return {
             "facts_supported": float(data.get("facts_supported") or 0.0),

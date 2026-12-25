@@ -1,76 +1,58 @@
-"""Model-calling paths, tested with fake OpenAI and Cohere clients.
+"""Model-calling paths, tested with a fake OpenRouter client.
 
-No API keys, no network. These tests cover the three paths that the offline fallback
-cannot reach: the strict citation retry, the refusal, and Cohere rerank ordering.
+No API keys, no network. These tests cover the paths the offline fallback
+cannot reach: the strict citation retry, the refusal, and rerank ordering.
 """
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
-from types import SimpleNamespace
 
 from entsearch import cli
-from entsearch.answer import REFUSAL, STRICT_RETRY, OpenAIAnswerGenerator
+from entsearch.answer import REFUSAL, STRICT_RETRY, OpenRouterAnswerGenerator
 from entsearch.config import Settings
 from entsearch.models import AnswerResult, Citation, RetrievedChunk
-from entsearch.rerank import CohereReranker
+from entsearch.openrouter import ChatResult, RerankHit
+from entsearch.rerank import OpenRouterReranker
 from entsearch.service import SearchService
 
 
 # --- fakes -----------------------------------------------------------------
-@dataclass
-class _Message:
-    content: str
-
-
-@dataclass
-class _Choice:
-    message: _Message
-
-
-@dataclass
-class _Completion:
-    choices: list[_Choice]
-
-
-class FakeCompletions:
+class FakeOpenRouterClient:
     """Replays scripted replies and records every request."""
 
-    def __init__(self, replies: list[str]) -> None:
+    def __init__(self, replies: list[str], usage: dict | None = None) -> None:
         self.replies = list(replies)
+        self.usage = usage or {}
         self.calls: list[dict] = []
 
-    def create(self, **kwargs):
+    def chat(self, **kwargs) -> ChatResult:
         self.calls.append(kwargs)
-        return _Completion(choices=[_Choice(message=_Message(content=self.replies.pop(0)))])
+        return ChatResult(
+            text=self.replies.pop(0),
+            model=kwargs["model"],
+            usage=dict(self.usage),
+        )
 
 
-class FakeOpenAI:
-    def __init__(self, completions: FakeCompletions) -> None:
-        self.chat = SimpleNamespace(completions=completions)
-
-
-class FakeCohereClient:
+class FakeRerankClient:
     def __init__(self, order: list[int], scores: dict[int, float] | None = None) -> None:
         self.order = order
         self.scores = scores or {i: 1.0 - i / 10 for i in order}
         self.calls: list[dict] = []
 
-    def rerank(self, *, model, query, documents, top_n, max_tokens_per_doc, **kwargs):
+    def rerank(self, *, model, query, documents, top_n):
         self.calls.append(
             {
                 "model": model,
                 "query": query,
                 "documents": list(documents),
                 "top_n": top_n,
-                "max_tokens_per_doc": max_tokens_per_doc,
             }
         )
         picked = self.order[:top_n]
-        return SimpleNamespace(
-            results=[SimpleNamespace(index=i, relevance_score=self.scores[i]) for i in picked]
-        )
+        return [RerankHit(index=i, relevance_score=self.scores[i]) for i in picked]
 
 
 class FakeRetriever:
@@ -123,34 +105,32 @@ def two_chunks() -> list[RetrievedChunk]:
 def make_service(generator, chunks: list[RetrievedChunk] | None = None) -> SearchService:
     """A service with no Qdrant and no network: only the answer pipeline is real."""
     service = object.__new__(SearchService)
-    service.settings = Settings(context_max_chunks=5, qdrant_url="")
+    service.settings = Settings(_env_file=None, context_max_chunks=5, qdrant_url="")
     service.generator = generator
     service.retriever = FakeRetriever(chunks if chunks is not None else two_chunks())
     return service
 
 
-def openai_generator(completions: FakeCompletions) -> OpenAIAnswerGenerator:
-    return OpenAIAnswerGenerator(
-        api_key="",
-        model="gpt-test",
-        max_tokens=256,
-        client=FakeOpenAI(completions),
-    )
+def openrouter_generator(completions: FakeOpenRouterClient) -> OpenRouterAnswerGenerator:
+    return OpenRouterAnswerGenerator(client=completions, model="openai/gpt-mini", max_tokens=256)
 
 
 # --- citation retry --------------------------------------------------------
 def test_retry_recovers_when_second_answer_cites() -> None:
-    completions = FakeCompletions(
+    completions = FakeOpenRouterClient(
         [
             "The per-file limit is 10 MiB.",  # no marker
             "The per-file limit is 10 MiB [1].",
-        ]
+        ],
+        usage={"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15},
     )
-    service = make_service(openai_generator(completions))
+    service = make_service(openrouter_generator(completions))
 
     result = service.answer("What is the per-file limit?")
 
     assert len(completions.calls) == 2
+    assert completions.calls[0]["model"] == "openai/gpt-mini"
+    assert completions.calls[0]["max_tokens"] == 256
     retry_messages = completions.calls[1]["messages"]
     assert [m["role"] for m in retry_messages] == ["system", "user", "assistant", "user"]
     assert retry_messages[2]["content"] == "The per-file limit is 10 MiB."
@@ -159,11 +139,12 @@ def test_retry_recovers_when_second_answer_cites() -> None:
     assert result.refused is False
     assert [c.doc_id for c in result.citations] == ["d1"]
     assert "[1]" in result.answer
+    assert result.usage["total_tokens"] == 30  # accumulated across both calls
 
 
 def test_retry_that_stays_uncited_is_flagged_unverified() -> None:
-    completions = FakeCompletions(["No citation here.", "Still no citation."])
-    service = make_service(openai_generator(completions))
+    completions = FakeOpenRouterClient(["No citation here.", "Still no citation."])
+    service = make_service(openrouter_generator(completions))
 
     result = service.answer("What is the per-file limit?")
 
@@ -176,13 +157,13 @@ def test_retry_that_stays_uncited_is_flagged_unverified() -> None:
 
 
 def test_invalid_marker_is_dropped_and_triggers_retry() -> None:
-    completions = FakeCompletions(
+    completions = FakeOpenRouterClient(
         [
             "The limit is 10 MiB [7].",  # [7] points at no block
             "The limit is 10 MiB [1].",
         ]
     )
-    service = make_service(openai_generator(completions))
+    service = make_service(openrouter_generator(completions))
 
     result = service.answer("What is the per-file limit?")
 
@@ -204,8 +185,8 @@ def test_only_one_retry_is_made() -> None:
 
 # --- refusal ---------------------------------------------------------------
 def test_refusal_is_not_retried_and_not_unverified() -> None:
-    completions = FakeCompletions([REFUSAL])
-    service = make_service(openai_generator(completions))
+    completions = FakeOpenRouterClient([REFUSAL])
+    service = make_service(openrouter_generator(completions))
 
     result = service.answer("What is the CEO's private phone number?")
 
@@ -217,8 +198,8 @@ def test_refusal_is_not_retried_and_not_unverified() -> None:
 
 
 def test_refusal_after_retry_is_accepted() -> None:
-    completions = FakeCompletions(["The limit is probably 10 MiB.", REFUSAL])
-    service = make_service(openai_generator(completions))
+    completions = FakeOpenRouterClient(["The limit is probably 10 MiB.", REFUSAL])
+    service = make_service(openrouter_generator(completions))
 
     result = service.answer("What is the per-file limit?")
 
@@ -229,8 +210,8 @@ def test_refusal_after_retry_is_accepted() -> None:
 
 
 def test_no_context_chunks_refuses_without_calling_the_model() -> None:
-    completions = FakeCompletions(["should never be used"])
-    service = make_service(openai_generator(completions), chunks=[])
+    completions = FakeOpenRouterClient(["should never be used"])
+    service = make_service(openrouter_generator(completions), chunks=[])
 
     result = service.answer("What is the per-file limit?")
 
@@ -240,34 +221,51 @@ def test_no_context_chunks_refuses_without_calling_the_model() -> None:
     assert result.unverified is False
 
 
-# --- Cohere rerank ---------------------------------------------------------
-def test_cohere_rerank_reorders_candidates_by_model_score() -> None:
+# --- OpenRouter rerank -----------------------------------------------------
+def test_rerank_reorders_candidates_by_model_score() -> None:
     chunks = [chunk("c0", "d0", "alpha"), chunk("c1", "d1", "beta"), chunk("c2", "d2", "gamma")]
-    client = FakeCohereClient(order=[2, 0, 1], scores={0: 0.2, 1: 0.5, 2: 0.9})
-    reranker = CohereReranker(api_key="", model="rerank-test", client=client)
+    client = FakeRerankClient(order=[2, 0, 1], scores={0: 0.2, 1: 0.5, 2: 0.9})
+    reranker = OpenRouterReranker(client=client, model="cohere/rerank-test")
 
     ranked = reranker.rerank("gamma alpha beta", chunks, top_n=3)
 
     assert [c.chunk_id for c in ranked] == ["c2", "c0", "c1"]
     assert [c.rerank_score for c in ranked] == [0.9, 0.2, 0.5]
     assert [c.score for c in ranked] == [0.9, 0.2, 0.5]
-    assert "cohere" in reranker.name
+    assert reranker.name == "openrouter:cohere/rerank-test"
 
 
-def test_cohere_rerank_sends_query_documents_and_top_n() -> None:
+def test_rerank_sends_query_documents_and_top_n() -> None:
     chunks = [chunk("c0", "d0", "alpha"), chunk("c1", "d1", "beta")]
-    client = FakeCohereClient(order=[1, 0])
-    reranker = CohereReranker(api_key="", model="rerank-v4.0-pro", client=client)
+    client = FakeRerankClient(order=[1, 0])
+    reranker = OpenRouterReranker(client=client, model="cohere/rerank-4-pro")
 
     ranked = reranker.rerank("which one", chunks, top_n=1)
 
     call = client.calls[0]
-    assert call["model"] == "rerank-v4.0-pro"
+    assert call["model"] == "cohere/rerank-4-pro"
     assert call["query"] == "which one"
     assert call["documents"] == ["alpha", "beta"]
     assert call["top_n"] == 1
-    assert call["max_tokens_per_doc"] == 1024
     assert len(ranked) == 1
+
+
+def test_rerank_skips_call_with_no_candidates() -> None:
+    client = FakeRerankClient(order=[])
+    reranker = OpenRouterReranker(client=client, model="cohere/rerank-4-pro")
+
+    assert reranker.rerank("anything", [], top_n=5) == []
+    assert client.calls == []
+
+
+def test_rerank_ignores_out_of_range_indexes() -> None:
+    class OutOfRangeClient:
+        def rerank(self, **kwargs):
+            return [RerankHit(index=99, relevance_score=0.9), RerankHit(index=0, relevance_score=0.5)]
+
+    chunks = [chunk("c0", "d0", "alpha")]
+    ranked = OpenRouterReranker(OutOfRangeClient(), model="m").rerank("q", chunks, top_n=2)
+    assert [c.chunk_id for c in ranked] == ["c0"]
 
 
 def test_cli_ask_json_serialises_slot_dataclasses(monkeypatch, capsys) -> None:
@@ -278,7 +276,8 @@ def test_cli_ask_json_serialises_slot_dataclasses(monkeypatch, capsys) -> None:
             Citation(marker=1, doc_id="d1", title="t", source_type="github", snippet="s")
         ],
         latency_ms={"total_ms": 12.0},
-        model="extractive",
+        model="openrouter:openai/gpt-5-mini",
+        usage={"total_tokens": 42, "cost": 0.001},
     )
 
     class StubService:
@@ -291,11 +290,4 @@ def test_cli_ask_json_serialises_slot_dataclasses(monkeypatch, capsys) -> None:
     payload = json.loads(capsys.readouterr().out)
     assert payload["answer"] == "The limit is 10 MiB [1]."
     assert payload["citations"][0]["doc_id"] == "d1"
-
-
-def test_cohere_rerank_skips_call_with_no_candidates() -> None:
-    client = FakeCohereClient(order=[])
-    reranker = CohereReranker(api_key="", model="rerank-v4.0-pro", client=client)
-
-    assert reranker.rerank("anything", [], top_n=5) == []
-    assert client.calls == []
+    assert payload["usage"]["total_tokens"] == 42

@@ -3,6 +3,9 @@
 Both endpoints are sync `def` on purpose: FastAPI runs them in a worker thread, so a
 blocking embedding or rerank call does not stall the event loop, and one process can
 serve concurrent requests.
+
+The user-facing interface is the Streamlit app (`streamlit_app.py`); this API is the
+programmatic surface for integrations.
 """
 
 from __future__ import annotations
@@ -13,14 +16,16 @@ from contextlib import asynccontextmanager
 from typing import Literal
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import HTMLResponse
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 from .access import ADMIN, Principal, parse_access_tokens
 from .config import get_settings
 from .models import RetrievedChunk
+from .openrouter import OpenRouterError
 from .service import SearchService
-from .web import PAGE
+
+VERSION = "0.2.0"
 
 
 class SearchRequest(BaseModel):
@@ -76,6 +81,7 @@ class AnswerResponse(BaseModel):
     total_latency_ms: float
     model: str
     mode: str
+    usage: dict[str, float] = Field(default_factory=dict)
 
 
 def _chunk_out(chunk: RetrievedChunk) -> ChunkOut:
@@ -101,7 +107,12 @@ def create_app() -> FastAPI:
         yield
         app.state.service.close()
 
-    app = FastAPI(title="Enterprise Search", version="0.1.0", lifespan=lifespan)
+    app = FastAPI(
+        title="Trellis API",
+        description="Cited question answering over company documents, powered by OpenRouter.",
+        version=VERSION,
+        lifespan=lifespan,
+    )
 
     @app.middleware("http")
     async def security_headers(request: Request, call_next):
@@ -113,6 +124,10 @@ def create_app() -> FastAPI:
             "Content-Security-Policy", "frame-ancestors 'none'; object-src 'none'; base-uri 'none'"
         )
         return response
+
+    @app.exception_handler(OpenRouterError)
+    async def openrouter_error_handler(request: Request, exc: OpenRouterError) -> JSONResponse:
+        return JSONResponse(status_code=502, content={"detail": str(exc)})
 
     def service(request: Request) -> SearchService:
         return request.app.state.service
@@ -155,9 +170,15 @@ def create_app() -> FastAPI:
         if not svc.store.count():
             raise HTTPException(status_code=503, detail="index is empty: run `entsearch ingest` first")
 
-    @app.get("/", response_class=HTMLResponse, include_in_schema=False)
-    def index() -> HTMLResponse:
-        return HTMLResponse(PAGE)
+    @app.get("/")
+    def root() -> dict:
+        return {
+            "service": "Trellis API",
+            "version": VERSION,
+            "docs": "/docs",
+            "health": "/health",
+            "endpoints": ["/search", "/answer", "/documents/{doc_id}", "/health"],
+        }
 
     @app.get("/health")
     def health(request: Request) -> dict:
@@ -165,7 +186,7 @@ def create_app() -> FastAPI:
 
     @app.get("/documents/{doc_id}", response_model=DocumentResponse)
     def document(doc_id: str, request: Request) -> DocumentResponse:
-        """Full text of one document, for the source panel of the page."""
+        """Full text of one document, for a source panel."""
         svc = service(request)
         caller = principal(request)
         chunks = svc.store.get_document(doc_id)
@@ -235,6 +256,7 @@ def create_app() -> FastAPI:
             total_latency_ms=result.total_latency_ms,
             model=result.model,
             mode=result.mode,
+            usage=result.usage,
         )
 
     return app

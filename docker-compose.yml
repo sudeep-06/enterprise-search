@@ -11,12 +11,27 @@ services:
       timeout: 3s
       retries: 5
 
-  api:
+  app:
     build: .
     env_file:
       - .env
     environment:
       QDRANT_URL: http://qdrant:6333
+    ports:
+      - "8501:8501"
+    depends_on:
+      qdrant:
+        condition: service_healthy
+    restart: unless-stopped
+
+  api:
+    build: .
+    profiles: ["api"]
+    env_file:
+      - .env
+    environment:
+      QDRANT_URL: http://qdrant:6333
+    command: ["uvicorn", "entsearch.api:app", "--host", "0.0.0.0", "--port", "8080"]
     ports:
       - "8090:8080"
     depends_on:

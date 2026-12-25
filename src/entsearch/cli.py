@@ -100,6 +100,8 @@ def cmd_ask(args: argparse.Namespace) -> int:
                     "model": result.model,
                     "mode": result.mode,
                     "unverified": result.unverified,
+                    "refused": result.refused,
+                    "usage": result.usage,
                 },
                 indent=2,
             )
@@ -145,6 +147,30 @@ def cmd_serve(args: argparse.Namespace) -> int:
 
     uvicorn.run("entsearch.api:app", host=args.host, port=args.port, workers=args.workers)
     return 0
+
+
+def cmd_ui(args: argparse.Namespace) -> int:
+    """Launch the Streamlit interface (the primary deployment surface)."""
+    import os
+    import subprocess
+    import sys
+
+    script = Path(__file__).with_name("ui.py")
+    command = [
+        sys.executable,
+        "-m",
+        "streamlit",
+        "run",
+        str(script),
+        "--server.address",
+        args.host,
+        "--server.port",
+        str(args.port),
+    ]
+    if args.headless:
+        command += ["--server.headless", "true"]
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [str(Path(__file__).parents[1]), os.environ.get("PYTHONPATH")]))}
+    return subprocess.call(command, env=env)
 
 
 def _add_query_args(parser: argparse.ArgumentParser) -> None:
@@ -202,11 +228,17 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("health", help="index and provider status")
     p.set_defaults(func=cmd_health)
 
-    p = sub.add_parser("serve", help="run the API")
+    p = sub.add_parser("serve", help="run the JSON API (FastAPI)")
     p.add_argument("--host", default="127.0.0.1")
     p.add_argument("--port", type=int, default=8000)
     p.add_argument("--workers", type=int, default=1)
     p.set_defaults(func=cmd_serve)
+
+    p = sub.add_parser("ui", help="run the Streamlit interface")
+    p.add_argument("--host", default="127.0.0.1")
+    p.add_argument("--port", type=int, default=8501)
+    p.add_argument("--headless", action="store_true")
+    p.set_defaults(func=cmd_ui)
 
     args = parser.parse_args(argv)
     return args.func(args)

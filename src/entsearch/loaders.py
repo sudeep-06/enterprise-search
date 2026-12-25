@@ -1,7 +1,8 @@
-"""Document loading: jsonl rows and the exported .txt files of the benchmark."""
+"""Document loading: jsonl rows, exported benchmark .txt files and plain uploads."""
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 from collections.abc import Iterator
@@ -10,6 +11,7 @@ from pathlib import Path
 from .models import Document
 
 DSID = re.compile(r"(dsid_[0-9a-f]{32})")
+TEXT_SUFFIXES = frozenset({".txt", ".md", ".markdown"})
 
 
 def iter_jsonl(path: Path) -> Iterator[Document]:
@@ -51,10 +53,44 @@ def iter_txt_dir(root: Path) -> Iterator[Document]:
         )
 
 
+def _title_from_text(path: Path, raw: str) -> str:
+    for line in raw.splitlines():
+        first = line.strip()
+        if not first:
+            continue
+        if first.startswith("#"):
+            heading = first.lstrip("#").strip()
+            if heading:
+                return heading[:200]
+        return path.stem.replace("_", " ").replace("-", " ").strip()[:200] or path.name
+    return path.name
+
+
+def iter_upload(path: Path) -> Iterator[Document]:
+    """A plain text or Markdown file uploaded from the UI or CLI.
+
+    The doc id is content-addressed, so re-uploading the same file overwrites its
+    chunks instead of duplicating them.
+    """
+    raw = path.read_text(encoding="utf-8", errors="replace").strip()
+    if not raw:
+        return
+    doc_id = "upload_" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24]
+    yield Document(
+        doc_id=doc_id,
+        source_type="upload",
+        title=_title_from_text(path, raw),
+        content=raw,
+    )
+
+
 def load_corpus(path: Path) -> Iterator[Document]:
+    path = Path(path)
     if path.is_dir():
         yield from iter_txt_dir(path)
-    elif path.suffix in {".jsonl", ".json"}:
+    elif path.suffix.lower() in {".jsonl", ".json"}:
         yield from iter_jsonl(path)
+    elif path.suffix.lower() in TEXT_SUFFIXES:
+        yield from iter_upload(path)
     else:
         raise ValueError(f"unsupported corpus path: {path}")

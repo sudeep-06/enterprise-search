@@ -14,3 +14,5 @@ __pycache__/
 .cloud-attachments/
 .freebuff/
 
+
+data/uploads/

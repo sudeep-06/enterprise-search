@@ -59,6 +59,7 @@ class AnswerResult:
     model: str = ""
     unverified: bool = False
     refused: bool = False
+    usage: dict[str, float] = field(default_factory=dict)
 
     @property
     def cited_doc_ids(self) -> list[str]:

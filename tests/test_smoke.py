@@ -54,6 +54,7 @@ def write_corpus(tmp_path: Path) -> Path:
 
 def make_settings(tmp_path: Path) -> Settings:
     return Settings(
+        openrouter_api_key="",
         embedding_provider="hashing",
         qdrant_url="",
         qdrant_local_path=str(tmp_path / "qdrant"),
@@ -64,6 +65,7 @@ def make_settings(tmp_path: Path) -> Settings:
         top_k=5,
         candidate_k=20,
         rerank_provider="lexical",
+        generation_provider="extractive",
         # Test isolation: ignore any local .env with access tokens or a policy file.
         access_tokens="",
         allow_anonymous=True,

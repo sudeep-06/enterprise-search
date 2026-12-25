@@ -1,4 +1,4 @@
-"""The search page and the document endpoint behind its citations."""
+"""The JSON API: root, document endpoint, validation and security headers."""
 
 from __future__ import annotations
 
@@ -47,6 +47,8 @@ def settings_for(tmp_path: Path) -> Settings:
         encoding="utf-8",
     )
     return Settings(
+        openrouter_api_key="",
+        generation_provider="extractive",
         embedding_provider="hashing",
         qdrant_url="",
         qdrant_local_path=str(tmp_path / "qdrant"),
@@ -78,15 +80,13 @@ def client_for(tmp_path: Path, monkeypatch) -> TestClient:
     return TestClient(create_app())
 
 
-def test_page_is_served(tmp_path: Path, monkeypatch) -> None:
+def test_root_describes_the_api(tmp_path: Path, monkeypatch) -> None:
     with client_for(tmp_path, monkeypatch) as client:
         response = client.get("/")
         assert response.status_code == 200
-        assert response.headers["content-type"].startswith("text/html")
-        body = response.text
-        assert 'id="ask"' in body
-        assert 'id="token"' in body
-        assert "/documents/" in body  # the citation panel fetches the source
+        body = response.json()
+        assert body["service"] == "Trellis API"
+        assert "/answer" in body["endpoints"]
 
 
 def test_document_endpoint_returns_every_chunk(tmp_path: Path, monkeypatch) -> None:

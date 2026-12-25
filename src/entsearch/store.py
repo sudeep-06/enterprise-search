@@ -63,6 +63,18 @@ class ChunkStore:
             return 0
         return self.client.count(self.collection, exact=True).count
 
+    def source_types(self) -> list[str]:
+        """Distinct source types in the collection, for UI filters."""
+        if not self.client.collection_exists(self.collection):
+            return []
+        try:
+            result = self.client.facet(self.collection, key="source_type", limit=50)
+            hits = getattr(result, "hits", []) or []
+            values = {str(getattr(hit, "value", "")).strip() for hit in hits}
+            return sorted(v for v in values if v)
+        except Exception:  # noqa: BLE001 - facet is optional; local stores may not support it
+            return []
+
     # --- writes ------------------------------------------------------------
     def upsert(
         self,
